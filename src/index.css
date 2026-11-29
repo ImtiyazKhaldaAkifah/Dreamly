@@ -1,0 +1,160 @@
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0B1021;
+  color: white;
+  font-family: 'Nunito', sans-serif;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+.dreamly-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 47%, rgba(15, 25, 53, 0.72), transparent 49%),
+    #030719;
+  color: #fff;
+}
+
+.dreamly-sky {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dreamly-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #dce8ff;
+  box-shadow: 0 0 8px rgba(212, 232, 255, 0.9);
+  opacity: 0.48;
+  animation: dreamly-twinkle 4s ease-in-out infinite;
+}
+
+.dreamly-star--sparkle {
+  border-radius: 0;
+  background: #fff1c8;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  box-shadow: 0 0 12px rgba(255, 241, 200, 0.95);
+}
+
+.dreamly-splash__glow {
+  position: absolute;
+  z-index: 0;
+  width: min(78vw, 820px);
+  height: min(37vw, 390px);
+  min-height: 220px;
+  border-radius: 50%;
+  background: linear-gradient(105deg, rgba(132, 103, 255, 0.48), rgba(124, 166, 255, 0.26) 47%, rgba(88, 255, 218, 0.42));
+  filter: blur(84px);
+  opacity: 0.75;
+  transform: translateY(10px) rotate(-8deg);
+  animation: dreamly-glow-drift 9s ease-in-out infinite alternate;
+}
+
+.dreamly-splash__glow::before,
+.dreamly-splash__glow::after {
+  position: absolute;
+  content: '';
+  border-radius: 50%;
+  filter: blur(48px);
+}
+
+.dreamly-splash__glow::before {
+  inset: -10% 47% 18% -5%;
+  background: rgba(151, 110, 255, 0.48);
+}
+
+.dreamly-splash__glow::after {
+  inset: 18% -5% -10% 52%;
+  background: rgba(89, 255, 220, 0.38);
+}
+
+.dreamly-splash__brand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2vw, 24px);
+  padding: 24px;
+  animation: dreamly-brand-appear 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.dreamly-splash__logo {
+  display: block;
+  width: clamp(140px, 26vw, 220px);
+  height: auto;
+  border-radius: 24px;
+  box-shadow: 0 0 48px rgba(113, 231, 210, 0.22);
+  animation: dreamly-logo-float 4s ease-in-out infinite;
+}
+
+.dreamly-splash__wordmark {
+  color: #fff;
+  font-size: clamp(2.6rem, 6vw, 4.6rem);
+  font-weight: 900;
+  letter-spacing: 0.015em;
+  line-height: 1;
+  text-shadow: 0 0 28px rgba(242, 245, 255, 0.42);
+}
+
+@keyframes dreamly-twinkle {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(0.78);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.25);
+  }
+}
+
+@keyframes dreamly-glow-drift {
+  from {
+    transform: translate(-2%, 6px) rotate(-10deg) scale(0.96);
+  }
+  to {
+    transform: translate(2%, -8px) rotate(-3deg) scale(1.04);
+  }
+}
+
+@keyframes dreamly-brand-appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dreamly-logo-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dreamly-star,
+  .dreamly-splash__glow,
+  .dreamly-splash__brand,
+  .dreamly-splash__logo {
+    animation: none;
+  }
+}
