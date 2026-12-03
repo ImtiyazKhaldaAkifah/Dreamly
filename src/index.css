@@ -12,6 +12,178 @@ body {
   overflow-x: hidden;
 }
 
+.dreamly-dashboard[data-theme='light'] {
+  background-color: #f4f6fb;
+  background-image:
+    radial-gradient(ellipse at 88% 0%, rgba(115, 177, 255, 0.2), transparent 34%),
+    radial-gradient(ellipse at 42% -12%, rgba(173, 145, 255, 0.18), transparent 38%),
+    linear-gradient(125deg, #f8f6ff 0%, #f3f7ff 58%, #f8f6ff 100%);
+  color: #19233d;
+}
+
+.dreamly-dashboard[data-theme='light'] > .dreamly-sky {
+  opacity: 0;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="bg-[#080e21]"] {
+  background-color: #f4f6fb;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="bg-[#151d36]"] {
+  background-color: #fff;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="bg-[#0d1429]"] {
+  background-color: #edf0f7;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="bg-[#0b1229]"] {
+  background-color: #f0f3fa;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="from-[#272249]"],
+.dreamly-dashboard[data-theme='light'] [class*="from-[#29234d]"] {
+  background-image: linear-gradient(135deg, #fff, #edf8f7);
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="bg-white/"] {
+  background-color: rgba(32, 45, 75, 0.045);
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="text-white/"] {
+  color: #64708a;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="text-[#a5f1de]"] {
+  color: #23856e;
+}
+
+.dreamly-dashboard[data-theme='light'] [class~="text-white"] {
+  color: #19233d;
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="border-white/"] {
+  border-color: rgba(32, 45, 75, 0.13);
+}
+
+.dreamly-dashboard[data-theme='light'] [class*="ring-white/"] {
+  --tw-ring-color: rgba(32, 45, 75, 0.13);
+}
+
+.dreamly-info-icon {
+  animation: dreamly-info-float 4s ease-in-out infinite;
+}
+
+.dreamly-info-sparkles {
+  position: absolute;
+  top: 0;
+  right: 132px;
+  width: 104px;
+  height: 68px;
+  color: #c9bcff;
+  pointer-events: none;
+}
+
+.dreamly-info-sparkles span {
+  position: absolute;
+  display: block;
+  animation: dreamly-info-twinkle 2.8s ease-in-out infinite;
+}
+
+.dreamly-info-sparkles span:nth-child(1) {
+  top: 8px;
+  right: 20px;
+  font-size: 19px;
+}
+
+.dreamly-info-sparkles span:nth-child(2) {
+  top: 34px;
+  right: 62px;
+  font-size: 14px;
+  animation-delay: 0.8s;
+}
+
+.dreamly-info-sparkles span:nth-child(3) {
+  top: 15px;
+  right: 83px;
+  font-size: 20px;
+  animation-delay: 1.5s;
+}
+
+.dreamly-info-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.dreamly-info-card:hover {
+  border-color: rgba(185, 161, 255, 0.28);
+  box-shadow: 0 10px 28px rgba(2, 7, 24, 0.14);
+}
+
+.dreamly-info-details[open] .dreamly-info-card {
+  animation: dreamly-info-card-in 420ms ease both;
+}
+
+.dreamly-info-details[open] .dreamly-info-card:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.dreamly-info-details[open] .dreamly-info-card:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.dreamly-info-details[open] .dreamly-info-card:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+@keyframes dreamly-info-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes dreamly-info-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.82) rotate(-8deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+
+@keyframes dreamly-info-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 639px) {
+  .dreamly-info-sparkles {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dreamly-info-icon,
+  .dreamly-info-sparkles span,
+  .dreamly-info-details[open] .dreamly-info-card {
+    animation: none;
+  }
+
+  .dreamly-info-card {
+    transition: none;
+  }
+}
+
 .dreamly-splash {
   position: fixed;
   inset: 0;

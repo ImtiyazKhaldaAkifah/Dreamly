@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Award, BarChart3, CalendarDays, Check, Clock3, CloudMoon,
-  LayoutDashboard, Lightbulb, LogOut, Moon, Plus, Target, Trash2,
+  Award, BarChart3, BookOpen, CalendarDays, Check, ChevronDown, Clock3,
+  CloudMoon, Flame, LayoutDashboard, Lightbulb, LogOut, Moon, Plus, Sun,
+  Target, Trash2, Sparkles,
 } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import MovingSky from '../components/MovingSky'
 import { MOODS, TAGS, calcDuration, calcScore, scoreLabel, fmt, streak, badges } from '../lib/sleep'
+import { getPersonalizedTips } from '../lib/tips'
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const card = 'rounded-[26px] border border-white/10 bg-[#151d36]/80 p-5 shadow-[0_18px_55px_rgba(2,7,24,0.28)] backdrop-blur-xl'
@@ -18,9 +20,19 @@ const navItems = [
   { id: 'tips', label: 'Tips', icon: Lightbulb },
 ]
 const tagColors = ['#b9a1ff', '#75f1d0', '#8ca9ff', '#ff9fbd', '#ffcb8c']
+const badgeStyles = [
+  { icon: Sparkles, iconColor: 'text-[#ffd18b]', iconBg: 'bg-[#ffd18b]/10', border: 'border-[#ffd18b]/20', bar: 'from-[#ffb769] to-[#ffe09a]' },
+  { icon: Flame, iconColor: 'text-[#ffab8b]', iconBg: 'bg-[#ff9fbd]/10', border: 'border-[#ff9fbd]/20', bar: 'from-[#ff9fbd] to-[#ffd18b]' },
+  { icon: Moon, iconColor: 'text-[#bbaaff]', iconBg: 'bg-[#a896ff]/10', border: 'border-[#a896ff]/20', bar: 'from-[#a896ff] to-[#80ead4]' },
+]
 
 function dayKey(date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+}
+
+function formatDate(date) {
+  const [year, month, day] = date.split('-')
+  return `${day}/${month}/${year}`
 }
 
 function makeDonut(tags) {
@@ -38,12 +50,14 @@ function makeDonut(tags) {
 
 export default function Dashboard({ profile }) {
   const [page, setPage] = useState('statistik')
+  const [theme, setTheme] = useState(() => window.localStorage.getItem('dreamly-theme') || 'dark')
   const [logs, setLogs] = useState([])
   const [tips, setTips] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [savedTipContext, setSavedTipContext] = useState(null)
   const [form, setForm] = useState({ date: today(), sleep: '23:00', wake: '06:00', mood: MOODS[1], tags: [], note: '' })
 
   useEffect(() => {
@@ -116,9 +130,11 @@ export default function Dashboard({ profile }) {
       setBusy(false)
       return
     }
+    setSavedTipContext({ note: form.note, tags: [...form.tags] })
     setForm((current) => ({ ...current, date: today(), tags: [], note: '' }))
     const refreshed = await reloadLogs()
     if (refreshed) setSuccess(existing ? 'Catatan untuk tanggal ini berhasil diperbarui.' : 'Catatan tidur berhasil disimpan.')
+    setPage('tips')
     setBusy(false)
   }
 
@@ -143,6 +159,12 @@ export default function Dashboard({ profile }) {
     }))
   }
 
+  function toggleTheme() {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark'
+    setTheme(nextTheme)
+    window.localStorage.setItem('dreamly-theme', nextTheme)
+  }
+
   const dailyDurations = useMemo(() => {
     const byDate = new Map()
     logs.forEach((log) => {
@@ -163,7 +185,11 @@ export default function Dashboard({ profile }) {
   }, [logs])
   const latestTags = latest?.tags?.length ? latest.tags : [tagCounts[0]?.[0]].filter(Boolean)
   const topTag = latestTags[0]
-  const topTips = tips.filter((tip) => latestTags.includes(tip.tag))
+  const topTips = savedTipContext
+    ? getPersonalizedTips(savedTipContext.note, savedTipContext.tags, tips)
+    : getPersonalizedTips(latest?.note || '', latestTags, tips)
+  const tipsTag = savedTipContext ? topTips[0]?.tag : topTag
+  const inputTips = getPersonalizedTips(form.note, form.tags, tips)
   const week = useMemo(() => {
     const now = new Date()
     now.setHours(0, 0, 0, 0)
@@ -193,7 +219,7 @@ export default function Dashboard({ profile }) {
   const displayName = profile.full_name || profile.email?.split('@')[0] || 'Teman'
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#080e21] text-white">
+    <div className="dreamly-dashboard relative min-h-screen overflow-hidden bg-[#080e21] text-white" data-theme={theme}>
       <MovingSky />
       <div className="pointer-events-none absolute -right-36 -top-32 z-0 h-[480px] w-[480px] rounded-full bg-[#63e9d2]/10 blur-[130px]" />
       <div className="pointer-events-none absolute -bottom-48 left-[-120px] z-0 h-[440px] w-[440px] rounded-full bg-[#9c82ff]/15 blur-[130px]" />
@@ -238,9 +264,20 @@ export default function Dashboard({ profile }) {
         </aside>
 
         <main className="min-w-0 flex-1 px-4 pb-10 pt-5 sm:px-6 lg:px-9 lg:pt-8">
-          <div className="mb-5 flex items-center gap-2 md:hidden">
-            <img src="/dreamly-logo.jpg" alt="" className="h-8 w-8 rounded-xl object-cover" />
-            <span className="font-extrabold tracking-tight">Dreamly</span>
+          <div className="mb-5 flex items-center justify-between md:hidden">
+            <div className="flex items-center gap-2">
+              <img src="/dreamly-logo.jpg" alt="" className="h-8 w-8 rounded-xl object-cover" />
+              <span className="font-extrabold tracking-tight">Dreamly</span>
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
+              title={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
+              className={`grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.05] transition hover:bg-white/10 sm:hidden ${theme === 'light' ? 'text-[#6252a5]' : 'text-[#d9d3ff]'}`}
+            >
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
           </div>
           <header className="mb-6 flex items-start justify-between gap-4">
             <div>
@@ -249,9 +286,15 @@ export default function Dashboard({ profile }) {
               <p className="mt-1 text-sm text-white/55">Jangan lupa istirahat yang cukup malam ini.</p>
             </div>
             <div className="hidden items-center gap-3 sm:flex">
-              <span className="grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.05] text-[#d9d3ff]">
-                <Moon size={18} />
-              </span>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
+                title={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
+                className={`grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.05] transition hover:bg-white/10 ${theme === 'light' ? 'text-[#6252a5]' : 'text-[#d9d3ff]'}`}
+              >
+                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              </button>
               <button type="button" onClick={() => { setError(''); setSuccess(''); setPage('catat') }} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] px-4 py-2.5 text-sm font-bold text-[#11162c] shadow-[0_8px_24px_rgba(120,226,207,0.16)] transition hover:brightness-110">
                 <Plus size={17} /> Input tanggal
               </button>
@@ -283,6 +326,7 @@ export default function Dashboard({ profile }) {
               form={form}
               setForm={setForm}
               toggleTag={toggleTag}
+              tips={inputTips}
               onSubmit={save}
               busy={busy}
             />
@@ -319,7 +363,7 @@ export default function Dashboard({ profile }) {
             <ChallengesView card={card} loading={loading} progressBadges={progressBadges} currentStreak={streak(logs)} />
           )}
 
-          {page === 'tips' && <TipsView card={card} tips={tips} topTag={topTag} />}
+          {page === 'tips' && <TipsView card={card} tips={topTips} topTag={tipsTag} />}
         </main>
       </div>
 
@@ -327,7 +371,10 @@ export default function Dashboard({ profile }) {
   )
 }
 
-function SleepEntryView({ card, field, form, setForm, toggleTag, onSubmit, busy }) {
+function SleepEntryView({ card, field, form, setForm, toggleTag, tips, onSubmit, busy }) {
+  const duration = calcDuration(form.sleep, form.wake)
+  const durationIsOnTarget = duration >= 420 && duration <= 540
+
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[1.2fr_0.8fr]">
       <form onSubmit={onSubmit} className={`${card} space-y-5`}>
@@ -347,6 +394,20 @@ function SleepEntryView({ card, field, form, setForm, toggleTag, onSubmit, busy 
             <input type="time" className={field} value={form.wake} onChange={(event) => setForm({ ...form, wake: event.target.value })} required />
           </label>
         </div>
+        <div className={`flex items-center gap-3 rounded-2xl border px-4 py-3 ${durationIsOnTarget ? 'border-[#80ead4]/20 bg-[#80ead4]/[0.06]' : 'border-white/[0.08] bg-white/[0.035]'}`}>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#a896ff]/10 text-[#bbaaff]">
+            <Clock3 size={19} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-white/45">Estimasi durasi tidur</p>
+            <p className="mt-0.5 font-bold">{duration ? fmt(duration) : 'Pilih jam tidur dan bangun berbeda'}</p>
+          </div>
+          {duration > 0 && (
+            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${durationIsOnTarget ? 'bg-[#80ead4]/10 text-[#8eead5]' : 'bg-[#ffd18b]/10 text-[#ffd18b]'}`}>
+              {durationIsOnTarget ? 'Sesuai target' : duration < 420 ? 'Kurang dari target' : 'Lebih dari target'}
+            </span>
+          )}
+        </div>
         <div>
           <p className="mb-2 text-xs font-semibold text-white/60">Mood saat bangun</p>
           <div className="flex gap-2">
@@ -362,9 +423,23 @@ function SleepEntryView({ card, field, form, setForm, toggleTag, onSubmit, busy 
               <button type="button" key={tag} onClick={() => toggleTag(tag)} className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${form.tags.includes(tag) ? 'bg-[#7de8d1] text-[#111a2d]' : 'bg-[#0b1229] text-white/65 hover:bg-white/10'}`}>{tag}</button>
             ))}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-white/40">Pilih kategori agar tipsnya sesuai. Catatan singkat tersimpan terpisah dan tidak otomatis dibaca sebagai kategori.</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/40">Tips menyesuaikan kategori yang dipilih atau kata kunci di catatan singkatmu.</p>
         </div>
         <textarea className={`${field} resize-none`} rows={3} placeholder="Catatan singkat (opsional)" value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
+        {!!tips.length && (
+          <div className="rounded-2xl border border-[#80ead4]/15 bg-[#80ead4]/[0.04] p-4">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#9cebd9]">Tips yang mungkin cocok</p>
+            <div className="space-y-3">
+              {tips.slice(0, 2).map((tip) => (
+                <article key={tip.id}>
+                  <h3 className="text-sm font-semibold">{tip.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-white/55">{tip.body}</p>
+                </article>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] leading-relaxed text-white/35">Saran edukasi umum, bukan diagnosis atau pengganti bantuan profesional.</p>
+          </div>
+        )}
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] py-3 font-bold text-[#11162c] transition hover:brightness-110 disabled:opacity-60">
           <Check size={17} /> {busy ? 'Menyimpan...' : 'Simpan catatan'}
         </button>
@@ -376,7 +451,7 @@ function SleepEntryView({ card, field, form, setForm, toggleTag, onSubmit, busy 
         <p className="mt-2 text-sm leading-relaxed text-white/55">Catat waktu tidur dan bangunmu dengan jujur. Data ini membantu melihat pola istirahatmu dari waktu ke waktu.</p>
         <div className="mt-5 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
           <p className="text-xs uppercase tracking-[0.14em] text-white/40">Tanggal terpilih</p>
-          <p className="mt-1 font-semibold text-[#a2f2e0]">{form.date}</p>
+          <p className="mt-1 font-semibold text-[#a2f2e0]">{formatDate(form.date)}</p>
         </div>
       </aside>
     </div>
@@ -524,7 +599,7 @@ function StatisticsView({ card, loading, week, weekAverage, topTag, tips, tagCou
               <div key={log.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0b1229]/70 px-4 py-3 text-sm">
                 <span className="text-xl">{log.mood}</span>
                 <span className="min-w-0 flex-1 text-white/75">
-                  <span className="block">{log.log_date} · {log.sleep_time.slice(0, 5)} → {log.wake_time.slice(0, 5)}</span>
+                  <span className="block">{formatDate(log.log_date)} · {log.sleep_time.slice(0, 5)} → {log.wake_time.slice(0, 5)}</span>
                   <span className="block break-words text-xs text-white/40">Kategori: {log.tags?.join(', ') || 'Belum dipilih'}{log.note ? ` · Catatan: ${log.note}` : ''}</span>
                 </span>
                 <span className="font-semibold text-[#8eead5]">{fmt(log.duration_min)}</span>
@@ -538,6 +613,13 @@ function StatisticsView({ card, loading, week, weekAverage, topTag, tips, tagCou
 }
 
 function HomeView({ card, loading, latest, average, logs, progressBadges, onRemove }) {
+  const [showAllLogs, setShowAllLogs] = useState(false)
+  const [logDateFilter, setLogDateFilter] = useState('')
+  const filteredLogs = logDateFilter
+    ? logs.filter((log) => log.log_date === logDateFilter)
+    : logs
+  const visibleLogs = showAllLogs ? filteredLogs : filteredLogs.slice(0, 5)
+
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-3">
@@ -545,6 +627,7 @@ function HomeView({ card, loading, latest, average, logs, progressBadges, onRemo
         <MetricCard card={card} title="Rata-rata durasi" value={logs.length ? fmt(average) : '—'} caption="Target 7–9 jam" icon={Clock3} tint="text-[#bbaaff]" />
         <MetricCard card={card} title="Streak pencatatan" value={`${streak(logs)} hari`} caption="Tetap konsisten, ya!" icon={Target} tint="text-[#ffbd9a]" />
       </div>
+      <SleepInfoSection />
       <section className={card}>
         <div className="mb-4 flex items-center justify-between">
           <div><p className="text-xs uppercase tracking-[0.15em] text-white/40">Aktivitas terbarumu</p><h2 className="mt-1 text-lg font-bold">Riwayat tidur</h2></div>
@@ -553,29 +636,202 @@ function HomeView({ card, loading, latest, average, logs, progressBadges, onRemo
         {loading ? <p className="text-sm text-white/45">Memuat riwayat…</p> : logs.length === 0 ? (
           <p className="rounded-2xl bg-white/[0.035] p-4 text-sm text-white/50">Belum ada catatan. Mulai catat tidurmu malam ini.</p>
         ) : (
-          <div className="space-y-2">
-            {logs.map((log) => (
-              <div key={log.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0b1229]/70 px-4 py-3 text-sm">
-                <span className="text-xl">{log.mood}</span>
-                <span className="min-w-0 flex-1 text-white/75">
-                  <span className="block">{log.log_date} · {log.sleep_time.slice(0, 5)} → {log.wake_time.slice(0, 5)}</span>
-                  <span className="block break-words text-xs text-white/40">Kategori: {log.tags?.join(', ') || 'Belum dipilih'}{log.note ? ` · Catatan: ${log.note}` : ''}</span>
-                </span>
-                <span className="font-semibold text-[#8eead5]">{fmt(log.duration_min)}</span>
-                <span className="text-xs text-white/40">Skor {log.score}</span>
-                <button type="button" onClick={() => onRemove(log.id)} aria-label="Hapus catatan" className="rounded-lg p-2 text-white/35 transition hover:bg-[#ff9fbd]/10 hover:text-[#ffabc2]"><Trash2 size={16} /></button>
+          <>
+            <label className="mb-3 block text-xs font-medium text-white/50" htmlFor="history-date-filter">
+              Cari riwayat berdasarkan tanggal
+            </label>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <input
+                id="history-date-filter"
+                type="date"
+                value={logDateFilter}
+                onChange={(event) => setLogDateFilter(event.target.value)}
+                className={`${field} min-w-[200px] flex-1 sm:max-w-xs`}
+              />
+              {logDateFilter && (
+                <button
+                  type="button"
+                  onClick={() => setLogDateFilter('')}
+                  className="rounded-xl border border-white/10 px-3 py-2.5 text-xs font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  Hapus tanggal
+                </button>
+              )}
+            </div>
+            {filteredLogs.length === 0 ? (
+              <p className="rounded-2xl bg-white/[0.035] p-4 text-sm text-white/50">
+                Tidak ada catatan pada tanggal ini.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {visibleLogs.map((log) => (
+                  <div key={log.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0b1229]/70 px-4 py-3 text-sm">
+                    <span className="text-xl">{log.mood}</span>
+                    <span className="min-w-0 flex-1 text-white/75">
+                      <span className="block">{formatDate(log.log_date)} · {log.sleep_time.slice(0, 5)} → {log.wake_time.slice(0, 5)}</span>
+                      <span className="block break-words text-xs text-white/40">Kategori: {log.tags?.join(', ') || 'Belum dipilih'}{log.note ? ` · Catatan: ${log.note}` : ''}</span>
+                    </span>
+                    <span className="font-semibold text-[#8eead5]">{fmt(log.duration_min)}</span>
+                    <span className="text-xs text-white/40">Skor {log.score}</span>
+                    <button type="button" onClick={() => onRemove(log.id)} aria-label="Hapus catatan" className="rounded-lg p-2 text-white/35 transition hover:bg-[#ff9fbd]/10 hover:text-[#ffabc2]"><Trash2 size={16} /></button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            )}
+          </>
+        )}
+        {filteredLogs.length > 5 && (
+          <button
+            type="button"
+            onClick={() => setShowAllLogs((shown) => !shown)}
+            aria-expanded={showAllLogs}
+            className="mt-4 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/65 transition hover:bg-white/[0.08] hover:text-white"
+          >
+            {showAllLogs ? 'Tampilkan lebih sedikit' : `Lihat semua ${filteredLogs.length} catatan`}
+          </button>
         )}
       </section>
       <section className={card}>
-        <div className="mb-4 flex items-center justify-between"><div><p className="text-xs uppercase tracking-[0.15em] text-white/40">Pencapaian</p><h2 className="mt-1 text-lg font-bold">Badge kamu</h2></div><Award className="text-[#ffd18b]" /></div>
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.15em] text-white/40">Pencapaian</p>
+            <h2 className="mt-1 text-lg font-bold">Badge kamu</h2>
+            <p className="mt-1 text-xs text-white/45">Kumpulkan kebiasaan baik, buka badge satu per satu.</p>
+          </div>
+          <Award className="text-[#ffd18b]" />
+        </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          {progressBadges.map((badge) => <div key={badge.name} className="rounded-2xl bg-white/[0.035] p-4"><p className="font-semibold">{badge.cur === badge.max ? '🏅' : '🔒'} {badge.name}</p><p className="mt-1 text-xs text-white/45">{badge.cur}/{badge.max} · {badge.desc}</p></div>)}
+          {progressBadges.map((badge, index) => {
+            const style = badgeStyles[index]
+            const Icon = style.icon
+            const unlocked = badge.cur === badge.max
+            const remaining = badge.max - badge.cur
+            const remainingUnit = badge.name === 'Streak 3'
+              ? 'hari beruntun lagi'
+              : badge.name === 'Tidur Cukup'
+                ? 'malam tidur cukup lagi'
+                : 'catatan lagi'
+            const progress = Math.round((badge.cur / badge.max) * 100)
+
+            return (
+              <article
+                key={badge.name}
+                className={`group relative overflow-hidden rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 ${
+                  unlocked
+                    ? `${style.border} bg-gradient-to-br from-white/[0.08] to-white/[0.02]`
+                    : 'border-white/[0.07] bg-white/[0.035]'
+                }`}
+              >
+                {unlocked && <div className="pointer-events-none absolute -right-8 -top-10 h-24 w-24 rounded-full bg-[#a896ff]/10 blur-2xl" />}
+                <div className="relative flex items-start gap-3">
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${style.iconBg} ${style.iconColor}`}>
+                    {unlocked ? <Icon size={21} /> : <Icon size={20} className="opacity-60" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-bold">{badge.name}</h3>
+                      <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${unlocked ? 'bg-[#80ead4]/10 text-[#55c6ac]' : 'bg-white/[0.06] text-white/45'}`}>
+                        {unlocked ? '✓ Terbuka' : '🔒 Terkunci'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-white/50">{badge.desc}</p>
+                  </div>
+                </div>
+                <div className="relative mt-4">
+                  <div className="mb-2 flex items-center justify-between text-[11px]">
+                    <span className="text-white/40">{unlocked ? 'Badge berhasil didapat!' : `Butuh ${remaining} ${remainingUnit}`}</span>
+                    <span className="font-bold text-white/65">{badge.cur}/{badge.max}</span>
+                  </div>
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-white/[0.08]"
+                    role="progressbar"
+                    aria-label={`Progres badge ${badge.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={badge.max}
+                    aria-valuenow={badge.cur}
+                  >
+                    <div className={`h-full rounded-full bg-gradient-to-r ${style.bar} transition-[width] duration-700`} style={{ width: `${progress}%` }} />
+                  </div>
+                </div>
+              </article>
+            )
+          })}
         </div>
       </section>
     </div>
+  )
+}
+
+function SleepInfoSection() {
+  return (
+    <details className="dreamly-info-details group relative overflow-hidden rounded-[26px] border border-white/10 bg-[#151d36]/80 shadow-[0_18px_55px_rgba(2,7,24,0.2)] backdrop-blur-xl">
+      <summary className="relative flex cursor-pointer list-none items-center gap-4 overflow-hidden bg-gradient-to-r from-[#9b8cff]/15 via-[#9b8cff]/[0.04] to-[#64ffda]/10 p-4 transition hover:from-[#9b8cff]/20 sm:p-5">
+        <div aria-hidden="true" className="dreamly-info-sparkles">
+          <span>✦</span>
+          <span>✧</span>
+          <span>·</span>
+        </div>
+        <span className="dreamly-info-icon grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#a896ff]/20 to-[#80ead4]/10 text-[#c5b8ff] shadow-[0_0_26px_rgba(160,140,255,0.12)]">
+          <BookOpen size={21} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-[#9cebd9]">Kenali pola tidurmu</span>
+          <span className="mt-1 block font-extrabold">Tentang Dreamly & cara hitung</span>
+          <span className="mt-1 block text-xs leading-relaxed text-white/50">Fungsi aplikasi, arti skor, dan sumber bacaan</span>
+        </span>
+        <span className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white/65 sm:flex">
+          Buka panduan <ChevronDown size={15} className="transition-transform group-open:rotate-180" />
+        </span>
+        <ChevronDown size={18} className="shrink-0 text-white/45 transition-transform group-open:rotate-180 sm:hidden" />
+      </summary>
+      <div className="grid gap-3 border-t border-white/[0.08] p-4 sm:p-5 md:grid-cols-2">
+        <article className="dreamly-info-card rounded-2xl border border-white/[0.06] bg-white/[0.035] p-4">
+          <h3 className="font-bold">Dreamly membantu apa?</h3>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            Mencatat jam tidur, jam bangun, mood, dan kebiasaan yang mungkin mengganggu tidur. Dashboard merangkum pola pribadi dan memberi saran umum untuk refleksi, bukan diagnosis atau pengganti tenaga kesehatan.
+          </p>
+        </article>
+        <article className="dreamly-info-card rounded-2xl border border-white/[0.06] bg-white/[0.035] p-4">
+          <h3 className="font-bold">Durasi & skor tidur</h3>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            Durasi dihitung dari jam tidur sampai jam bangun, termasuk jika melewati tengah malam. Skor 0–100 adalah indikator internal Dreamly berdasarkan durasi:
+          </p>
+          <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-white/55">
+            <li className="rounded-lg bg-white/[0.035] px-2.5 py-2">7–9 jam <strong className="float-right text-[#8eead5]">100</strong></li>
+            <li className="rounded-lg bg-white/[0.035] px-2.5 py-2">6–&lt;7 / &gt;9–10 jam <strong className="float-right text-[#bbaaff]">80</strong></li>
+            <li className="rounded-lg bg-white/[0.035] px-2.5 py-2">5–&lt;6 jam <strong className="float-right text-[#ffbd9a]">60</strong></li>
+            <li className="rounded-lg bg-white/[0.035] px-2.5 py-2">4–&lt;5 jam <strong className="float-right text-[#ffbd9a]">40</strong></li>
+            <li className="col-span-2 rounded-lg bg-white/[0.035] px-2.5 py-2">Di luar rentang itu <strong className="float-right text-white/60">20</strong></li>
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-white/40">
+            Ini bukan rumus resmi Kemenkes/Asia-Pasifik atau penilaian medis. Kebutuhan tidur berbeda menurut usia dan kondisi.
+          </p>
+        </article>
+        <article className="dreamly-info-card rounded-2xl border border-white/[0.06] bg-white/[0.035] p-4">
+          <h3 className="font-bold">Rata-rata, streak & badge</h3>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            Rata-rata dihitung dari durasi per tanggal. Streak menghitung tanggal pencatatan berurutan. Badge terbuka saat kamu mencatat pertama kali, mencatat 3 hari berturut-turut, atau mengumpulkan 5 malam dengan durasi 7–9 jam.
+          </p>
+        </article>
+        <article className="dreamly-info-card rounded-2xl border border-white/[0.06] bg-white/[0.035] p-4">
+          <h3 className="font-bold">Sumber bacaan</h3>
+          <p className="mt-2 text-sm leading-relaxed text-white/55">
+            CDC menjelaskan rekomendasi tidur berdasarkan usia dan menyarankan berkonsultasi dengan tenaga kesehatan jika masalah tidur berulang.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+            <a href="https://www.cdc.gov/sleep/about/index.html" target="_blank" rel="noreferrer" className="text-sm font-bold text-[#a5f1de] underline decoration-white/20 underline-offset-4 hover:text-white">
+              CDC — About Sleep
+            </a>
+            <a href="https://www.kemkes.go.id/" target="_blank" rel="noreferrer" className="text-sm font-bold text-[#a5f1de] underline decoration-white/20 underline-offset-4 hover:text-white">
+              Portal Kemenkes RI
+            </a>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-white/40">
+            Halaman Kemenkes tentang tidur belum dapat diverifikasi dan sumber Asia-Pasifik belum dicantumkan karena nama panduannya belum dipastikan. Skor dihitung di Dreamly, bukan ditarik otomatis lewat API.
+          </p>
+        </article>
+      </div>
+    </details>
   )
 }
 
@@ -619,12 +875,21 @@ function TipsView({ card, tips, topTag }) {
       </div>
       {topTag && <p className="mb-4 text-sm text-white/55">Rekomendasi mengikuti kategori terakhir: <span className="font-semibold text-[#a5f1de]">{topTag}</span></p>}
       <div className="grid gap-3 md:grid-cols-2">
-        {tips.length ? tips.map((tip) => (
+        {tips.length ? tips.slice(0, 4).map((tip, index) => (
           <article key={tip.id} className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-5">
-            <span className="inline-flex rounded-full bg-[#b39d-db]/15 px-3 py-1 text-xs font-semibold text-[#cabdff]">{tip.tag}</span>
-            <h3 className="mt-3 font-bold">{tip.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-white/55">{tip.body}</p>
-            {tip.source && <p className="mt-3 text-xs text-white/35">Sumber: {tip.source}</p>}
+            <div className="flex items-start gap-3">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#b39d-db]/15 text-xs font-bold text-[#cabdff]">{String(index + 1).padStart(2, '0')}</span>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#cabdff]">Langkah {index + 1}</p>
+                <h3 className="mt-1 font-bold">{tip.title}</h3>
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/55">{tip.body}</p>
+            {tip.sourceUrl ? (
+              <a href={tip.sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-white/45 underline decoration-white/20 underline-offset-2 transition hover:text-[#a5f1de]">
+                Sumber: {tip.source} ↗
+              </a>
+            ) : tip.source && <p className="mt-3 text-xs text-white/35">Sumber: {tip.source}</p>}
           </article>
         )) : <p className="text-sm text-white/45">Tips belum tersedia. Coba lagi nanti.</p>}
       </div>

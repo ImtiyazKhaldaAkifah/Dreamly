@@ -35,10 +35,15 @@ export function streak(logs) {
 }
 
 export function badges(logs) {
-  const ok = logs.filter((l) => l.duration_min >= 420 && l.duration_min <= 540).length
+  const recordedNights = new Set(logs.map((log) => log.log_date))
+  const sufficientSleepNights = new Set(
+    logs
+      .filter((log) => log.duration_min >= 420 && log.duration_min <= 540)
+      .map((log) => log.log_date),
+  )
   return [
-    { name: 'Pemula', desc: 'Catat tidur pertamamu', cur: Math.min(logs.length, 1), max: 1 },
+    { name: 'Pemula', desc: 'Catat tidur pertamamu', cur: Math.min(recordedNights.size, 1), max: 1 },
     { name: 'Streak 3', desc: '3 hari pencatatan berturut-turut', cur: Math.min(streak(logs), 3), max: 3 },
-    { name: 'Tidur Cukup', desc: '5 malam tidur 7–9 jam', cur: Math.min(ok, 5), max: 5 },
+    { name: 'Tidur Cukup', desc: '5 malam tidur 7–9 jam', cur: Math.min(sufficientSleepNights.size, 5), max: 5 },
   ]
 }
