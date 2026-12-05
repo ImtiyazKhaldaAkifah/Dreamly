@@ -52,7 +52,7 @@ export default function Dashboard({ profile }) {
   const emailName = profile.email?.split('@')[0] || ''
   const suggestedName = profile.preferred_name
     || (profile.full_name && profile.full_name !== emailName ? profile.full_name : '')
-  const [page, setPage] = useState('statistik')
+  const [page, setPage] = useState('dashboard')
   const [theme, setTheme] = useState(() => window.localStorage.getItem('dreamly-theme') || 'dark')
   const [logs, setLogs] = useState([])
   const [tips, setTips] = useState([])
