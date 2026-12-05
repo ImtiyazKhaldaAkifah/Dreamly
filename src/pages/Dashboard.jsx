@@ -49,6 +49,9 @@ function makeDonut(tags) {
 }
 
 export default function Dashboard({ profile }) {
+  const emailName = profile.email?.split('@')[0] || ''
+  const suggestedName = profile.preferred_name
+    || (profile.full_name && profile.full_name !== emailName ? profile.full_name : '')
   const [page, setPage] = useState('statistik')
   const [theme, setTheme] = useState(() => window.localStorage.getItem('dreamly-theme') || 'dark')
   const [logs, setLogs] = useState([])
@@ -59,6 +62,11 @@ export default function Dashboard({ profile }) {
   const [success, setSuccess] = useState('')
   const [savedTipContext, setSavedTipContext] = useState(null)
   const [form, setForm] = useState({ date: today(), sleep: '23:00', wake: '06:00', mood: MOODS[1], tags: [], note: '' })
+  const [preferredName, setPreferredName] = useState(profile.preferred_name || '')
+  const [nameDraft, setNameDraft] = useState(suggestedName)
+  const [nameDialogOpen, setNameDialogOpen] = useState(!profile.preferred_name)
+  const [nameBusy, setNameBusy] = useState(false)
+  const [nameError, setNameError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -152,6 +160,31 @@ export default function Dashboard({ profile }) {
     if (signOutError) setError(signOutError.message)
   }
 
+  async function savePreferredName(event) {
+    event.preventDefault()
+    const name = nameDraft.trim()
+    if (!name) {
+      setNameError('Isi nama panggilan dulu ya.')
+      return
+    }
+
+    setNameBusy(true)
+    setNameError('')
+    const { error: updateError } = await supabase.auth.updateUser({
+      data: { preferred_name: name },
+    })
+    if (updateError) {
+      setNameError(updateError.message)
+      setNameBusy(false)
+      return
+    }
+
+    setPreferredName(name)
+    setNameDialogOpen(false)
+    setSuccess(`Sapaanmu sudah diubah menjadi ${name}.`)
+    setNameBusy(false)
+  }
+
   function toggleTag(tag) {
     setForm((current) => ({
       ...current,
@@ -216,7 +249,7 @@ export default function Dashboard({ profile }) {
     : 0
   const donut = makeDonut(tagCounts)
   const progressBadges = badges(logs)
-  const displayName = profile.full_name || profile.email?.split('@')[0] || 'Teman'
+  const displayName = preferredName || suggestedName || 'Teman'
 
   return (
     <div className="dreamly-dashboard relative min-h-screen overflow-hidden bg-[#080e21] text-white" data-theme={theme}>
@@ -283,7 +316,20 @@ export default function Dashboard({ profile }) {
             <div>
               <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.23em] text-[#86e8d2]/70">Ruang tidurmu</p>
               <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Halo, {displayName}! 🌙</h1>
-              <p className="mt-1 text-sm text-white/55">Jangan lupa istirahat yang cukup malam ini.</p>
+              <p className="mt-1 text-sm text-white/55">
+                Jangan lupa istirahat yang cukup malam ini.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameDraft(preferredName || suggestedName)
+                    setNameError('')
+                    setNameDialogOpen(true)
+                  }}
+                  className="font-semibold text-[#a99aff] transition hover:text-[#c7bdff]"
+                >
+                  {preferredName ? 'Ubah sapaan' : 'Atur sapaan'}
+                </button>
+              </p>
             </div>
             <div className="hidden items-center gap-3 sm:flex">
               <button
@@ -367,6 +413,49 @@ export default function Dashboard({ profile }) {
         </main>
       </div>
 
+      {nameDialogOpen && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#050918]/80 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="preferred-name-title"
+            className="w-full max-w-md rounded-3xl border border-white/10 bg-[#151d36] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.5)]"
+          >
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#87ead2]">Biar lebih personal</p>
+            <h2 id="preferred-name-title" className="mt-2 text-xl font-extrabold">Kamu mau dipanggil apa?</h2>
+            <p className="mt-2 text-sm text-white/55">Nama ini akan dipakai untuk sapaan di Dreamly.</p>
+            <form onSubmit={savePreferredName} className="mt-5 space-y-4">
+              <label htmlFor="preferred-name" className="sr-only">Nama panggilan</label>
+              <input
+                id="preferred-name"
+                autoFocus
+                maxLength={40}
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                placeholder="Contoh: Akifah"
+                className={field}
+              />
+              {nameError && <p role="alert" className="text-sm text-[#ffc3d5]">{nameError}</p>}
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setNameDialogOpen(false)}
+                  className="rounded-xl px-4 py-2.5 text-sm font-semibold text-white/60 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  Nanti saja
+                </button>
+                <button
+                  type="submit"
+                  disabled={nameBusy}
+                  className="rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] px-4 py-2.5 text-sm font-bold text-[#11162c] disabled:opacity-60"
+                >
+                  {nameBusy ? 'Menyimpan…' : 'Simpan nama'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   )
 }

@@ -43,6 +43,9 @@ export default function App() {
   }, [uid])
 
   const profile = profileState.uid === uid ? profileState.profile : null
+  const dashboardProfile = profile
+    ? { ...profile, preferred_name: session?.user?.user_metadata?.preferred_name || '' }
+    : null
   const profileError = profileState.uid === uid ? profileState.error : ''
 
   if (splash) return <SplashScreen onFinish={() => setSplash(false)} />
@@ -54,7 +57,7 @@ export default function App() {
 
   return profile.role === 'admin'
     ? <AdminDashboard profile={profile} />
-    : <Dashboard profile={profile} />
+    : <Dashboard profile={dashboardProfile} />
 }
 
 const Center = ({ children }) => (
