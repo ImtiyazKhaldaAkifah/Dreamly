@@ -9,6 +9,7 @@ export default function App() {
   const [splash, setSplash] = useState(true)
   const [session, setSession] = useState(undefined)
   const [profileState, setProfileState] = useState({ uid: null, profile: null, error: '' })
+  const isAdminLogin = window.location.pathname === '/admin'
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
@@ -50,14 +51,38 @@ export default function App() {
 
   if (splash) return <SplashScreen onFinish={() => setSplash(false)} />
   if (session === undefined) return <Center>Memuat…</Center>
-  if (!session) return <Login />
+  if (!session) return <Login admin={isAdminLogin} />
   if (profileError) return <Center>{profileError}</Center>
   if (!profile || profile.id !== uid)
     return <Center>Memuat profil… (kalau lama, pastikan schema.sql sudah dijalankan)</Center>
+  if (isAdminLogin && profile.role !== 'admin') return <AdminAccessDenied />
 
   return profile.role === 'admin'
     ? <AdminDashboard profile={profile} />
     : <Dashboard profile={dashboardProfile} />
+}
+
+function AdminAccessDenied() {
+  const [error, setError] = useState('')
+
+  async function signOut() {
+    const { error: signOutError } = await supabase.auth.signOut()
+    if (signOutError) setError(signOutError.message)
+  }
+
+  return (
+    <div className="min-h-screen bg-midnight text-white font-sans grid place-items-center p-5">
+      <div className="w-full max-w-sm rounded-3xl bg-card-bg p-7 text-center">
+        <h1 className="text-2xl font-extrabold">Akses admin ditolak</h1>
+        <p className="mt-3 text-sm text-white/60">Akun ini tidak memiliki role admin. Silakan gunakan akun admin atau masuk sebagai pengguna.</p>
+        {error && <p role="alert" className="mt-3 text-sm text-peach">{error}</p>}
+        <button type="button" onClick={signOut} className="mt-6 w-full rounded-xl bg-lavender py-3 font-bold text-midnight">
+          Keluar dari akun ini
+        </button>
+        <a href="/" className="mt-4 inline-block text-sm text-mint">Kembali ke halaman pengguna</a>
+      </div>
+    </div>
+  )
 }
 
 const Center = ({ children }) => (

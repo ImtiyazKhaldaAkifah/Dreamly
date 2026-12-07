@@ -87,6 +87,32 @@ npm install
 npm run dev
 ```
 
+## 🔐 Admin Login
+
+Halaman login admin tersedia di `/admin`. Buat akun terlebih dahulu melalui halaman pengguna, lalu ubah role akun tersebut menjadi `admin` melalui Supabase SQL Editor:
+
+```sql
+update public.profiles
+set role = 'admin'
+where email = 'email-admin@example.com';
+```
+
+Login admin hanya menerima akun yang role-nya sudah `admin`; pendaftaran akun tidak tersedia dari halaman tersebut. Jangan memberi role admin melalui form publik.
+
+## 🔑 Login Google dengan Supabase
+
+Aktifkan Google OAuth di Supabase:
+
+1. Buka Supabase Dashboard, lalu masuk ke **Authentication > Providers > Google**.
+2. Masukkan Google Client ID dan Client Secret dari Google Cloud Console.
+3. Salin **Callback URL** dari bagian Google di Supabase, lalu tambahkan sebagai Authorized redirect URI di Google Cloud Console.
+4. Di Supabase, buka **Authentication > URL Configuration**.
+5. Tambahkan URL lokal dan URL produksi aplikasi ke **Redirect URLs**, misalnya:
+   - `http://localhost:5173/`
+   - `https://domain-produksimu/`
+
+Setelah provider aktif, tombol **Lanjut dengan Google** pada halaman pengguna akan membuka login Google dan membuat profil lewat trigger `handle_new_user` di `schema.sql`.
+
 ## 🌙 Development Journey
 
 Dreamly is a work in progress. This project continues to evolve through creativity, experimentation, and continuous improvement.
