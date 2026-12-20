@@ -113,9 +113,11 @@ Aktifkan Google OAuth di Supabase:
 2. Masukkan Google Client ID dan Client Secret dari Google Cloud Console.
 3. Salin **Callback URL** dari bagian Google di Supabase, lalu tambahkan sebagai Authorized redirect URI di Google Cloud Console.
 4. Di Supabase, buka **Authentication > URL Configuration**.
-5. Tambahkan URL lokal dan URL produksi aplikasi ke **Redirect URLs**, misalnya:
-   - `http://localhost:5173/`
+5. Untuk development lokal, set **Site URL** ke `http://localhost:5173` dan tambahkan `http://localhost:5173/**` ke **Redirect URLs**. Pastikan aplikasi dibuka dari `http://localhost:5173`, bukan port lain.
+6. Tambahkan URL produksi aplikasi ke **Redirect URLs**, misalnya:
    - `https://domain-produksimu/`
+
+Jangan isi callback Google dengan URL localhost. **Authorized redirect URI** di Google Cloud harus tetap memakai Callback URL Supabase dari konfigurasi provider Google.
 
 Setelah provider aktif, tombol **Lanjut dengan Google** pada halaman pengguna akan membuka login Google dan membuat profil lewat trigger `handle_new_user` di `schema.sql`.
 
