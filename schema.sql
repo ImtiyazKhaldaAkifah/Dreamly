@@ -100,8 +100,10 @@ create table if not exists public.tips (
   title text not null,
   body text not null,
   source text,
+  source_url text,
   created_at timestamptz not null default now()
 );
+alter table public.tips add column if not exists source_url text;
 
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -185,15 +187,15 @@ language sql security definer set search_path = public as $$
   order by total desc;
 $$;
 
-insert into public.tips (tag, title, body, source)
-select seed.tag, seed.title, seed.body, seed.source
+insert into public.tips (tag, title, body, source, source_url)
+select seed.tag, seed.title, seed.body, seed.source, seed.source_url
 from (values
-  ('Tugas/Laprak', 'Cicil tugas dari siang', 'Pecah laprak jadi bagian kecil dan beri batas jam kerja malam supaya tidur tidak terpotong.', 'Dikurasi admin'),
-  ('Game', 'Tetapkan jam berhenti', 'Pasang alarm 1 jam sebelum target tidur sebagai tanda menutup game.', 'Dikurasi admin'),
-  ('Sosial Media', 'Jauhkan layar sebelum tidur', 'Kurangi scroll sebelum tidur dan letakkan perangkat jauh dari kasur.', 'Dikurasi admin'),
-  ('Overthinking', 'Tulis pikiranmu', 'Catat hal yang mengganggu di kertas lalu tunda memikirkannya sampai besok.', 'Dikurasi admin'),
-  ('Lainnya', 'Jaga jam tidur konsisten', 'Usahakan tidur dan bangun di jam yang mirip, termasuk akhir pekan.', 'Dikurasi admin')
-) as seed(tag, title, body, source)
+  ('Tugas/Laprak', 'Atur batas berhenti belajar', 'Tentukan jam berhenti belajar, lalu sisakan waktu sebelum tidur untuk kegiatan tenang. Catat langkah berikutnya agar tugas dapat dilanjutkan besok.', 'NHLBI — Healthy Sleep Habits', 'https://www.nhlbi.nih.gov/health/sleep-deprivation/healthy-sleep-habits'),
+  ('Game', 'Beri jeda dari layar setelah bermain', 'Tentukan waktu berhenti bermain dan matikan perangkat setidaknya 30 menit sebelum tidur. Isi jeda dengan kegiatan tenang.', 'CDC — About Sleep', 'https://www.cdc.gov/sleep/about/index.html'),
+  ('Sosial Media', 'Jadwalkan waktu berhenti scroll', 'Pasang pengingat, lalu matikan perangkat setidaknya 30 menit sebelum waktu tidur. Aktifkan mode senyap agar notifikasi tidak mengajakmu membuka layar lagi.', 'CDC — About Sleep', 'https://www.cdc.gov/sleep/about/index.html'),
+  ('Overthinking', 'Sediakan waktu tenang sebelum tidur', 'Sisihkan waktu sebelum tidur untuk aktivitas tenang. Coba teknik relaksasi yang terasa nyaman dan tidak memaksa diri untuk langsung terlelap.', 'NHLBI — Healthy Sleep Habits', 'https://www.nhlbi.nih.gov/health/sleep-deprivation/healthy-sleep-habits'),
+  ('Lainnya', 'Jaga jadwal dan durasi tidur', 'Usahakan tidur dan bangun pada waktu yang sama setiap hari. Untuk orang dewasa usia 18–60 tahun, CDC merekomendasikan tidur setidaknya 7 jam per malam; kebutuhan dapat berbeda menurut usia.', 'CDC — About Sleep', 'https://www.cdc.gov/sleep/about/index.html')
+) as seed(tag, title, body, source, source_url)
 where not exists (
   select 1 from public.tips existing where existing.tag = seed.tag and existing.title = seed.title
 );

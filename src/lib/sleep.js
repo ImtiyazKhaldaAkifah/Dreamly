@@ -1,4 +1,16 @@
-export const MOODS = ['😄', '🙂', '😐', '😴', '😫']
+export const MOODS = [
+  { emoji: '😄', label: 'Senang' },
+  { emoji: '🙂', label: 'Cukup baik' },
+  { emoji: '😐', label: 'Biasa saja' },
+  { emoji: '😴', label: 'Mengantuk' },
+  { emoji: '😫', label: 'Lelah' },
+  { emoji: '😍', label: 'Bahagia banget' },
+  { emoji: '😌', label: 'Tenang' },
+  { emoji: '🤩', label: 'Bersemangat' },
+  { emoji: '😕', label: 'Kurang baik' },
+  { emoji: '😟', label: 'Cemas' },
+  { emoji: '😢', label: 'Sedih' },
+]
 export const TAGS = ['Tugas/Laprak', 'Game', 'Sosial Media', 'Overthinking', 'Lainnya']
 
 const toMin = (t) => {

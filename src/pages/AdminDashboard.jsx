@@ -6,6 +6,7 @@ import {
 import { supabase } from '../lib/supabaseClient'
 import MovingSky from '../components/MovingSky'
 import { TAGS } from '../lib/sleep'
+import { isHttpUrl } from '../lib/tips'
 
 const card = 'rounded-[26px] border border-white/10 bg-[#151d36]/80 p-5 shadow-[0_18px_55px_rgba(2,7,24,0.28)] backdrop-blur-xl'
 const field = 'w-full rounded-xl border border-white/10 bg-[#0b1229] px-3 py-2.5 text-sm text-white outline-none transition focus:border-[#9b8cff] focus:ring-2 focus:ring-[#9b8cff]/20'
@@ -22,7 +23,7 @@ export default function AdminDashboard({ profile }) {
   const [stats, setStats] = useState([])
   const [users, setUsers] = useState([])
   const [tips, setTips] = useState([])
-  const [form, setForm] = useState({ tag: TAGS[0], title: '', body: '', source: '' })
+  const [form, setForm] = useState({ tag: TAGS[0], title: '', body: '', source: '', sourceUrl: '' })
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -77,14 +78,25 @@ export default function AdminDashboard({ profile }) {
     e.preventDefault()
     setError('')
     setNotice('')
+    const sourceUrl = form.sourceUrl.trim()
+    if (sourceUrl && !isHttpUrl(sourceUrl)) {
+      setError('Link sumber harus berupa alamat http:// atau https:// yang valid.')
+      return
+    }
     setBusy(true)
-    const { error: saveError } = await supabase.from('tips').insert(form)
+    const { error: saveError } = await supabase.from('tips').insert({
+      tag: form.tag,
+      title: form.title.trim(),
+      body: form.body.trim(),
+      source: form.source.trim() || null,
+      source_url: sourceUrl || null,
+    })
     if (saveError) {
       setError(saveError.message)
       setBusy(false)
       return
     }
-    setForm({ ...form, title: '', body: '', source: '' })
+    setForm((current) => ({ ...current, title: '', body: '', source: '', sourceUrl: '' }))
     setNotice('Tips baru berhasil ditambahkan.')
     await reload()
     setBusy(false)
@@ -391,7 +403,7 @@ function TipsView({ card, field, tips, form, busy, onChange, onSubmit, onDelete 
         <div>
           <p className="text-xs uppercase tracking-[0.15em] text-white/40">Konten edukasi</p>
           <h2 className="mt-1 flex items-center gap-2 text-lg font-bold"><Lightbulb size={18} className="text-[#ffd18b]" /> Tambah tips kesehatan</h2>
-          <p className="mt-2 text-xs leading-relaxed text-white/45">Tips ini dapat muncul di rekomendasi mahasiswa berdasarkan kebiasaan tidurnya.</p>
+          <p className="mt-2 text-xs leading-relaxed text-white/45">Tips muncul sesuai kategori atau kata kunci yang cocok. Ringkas sumber dengan kata-katamu sendiri; jangan salin artikel penuh, dan cantumkan rujukannya.</p>
         </div>
         <label className="block space-y-1.5 text-xs text-white/55">Kategori
           <select className={field} value={form.tag} onChange={(event) => onChange({ ...form, tag: event.target.value })}>
@@ -404,8 +416,11 @@ function TipsView({ card, field, tips, form, busy, onChange, onSubmit, onDelete 
         <label className="block space-y-1.5 text-xs text-white/55">Isi tips
           <textarea className={`${field} resize-none`} rows={4} placeholder="Tulis saran sederhana yang bisa dicoba mahasiswa…" required value={form.body} onChange={(event) => onChange({ ...form, body: event.target.value })} />
         </label>
-        <label className="block space-y-1.5 text-xs text-white/55">Sumber (opsional)
-          <input className={field} placeholder="Misalnya: Kemenkes RI" value={form.source} onChange={(event) => onChange({ ...form, source: event.target.value })} />
+        <label className="block space-y-1.5 text-xs text-white/55">Nama sumber (opsional)
+          <input className={field} placeholder="Misalnya: Kemenkes RI — judul artikel" value={form.source} onChange={(event) => onChange({ ...form, source: event.target.value })} />
+        </label>
+        <label className="block space-y-1.5 text-xs text-white/55">Link artikel (opsional)
+          <input className={field} type="url" placeholder="https://..." value={form.sourceUrl} onChange={(event) => onChange({ ...form, sourceUrl: event.target.value })} />
         </label>
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] py-3 font-bold text-[#11162c] transition hover:brightness-110 disabled:opacity-60">
           <Plus size={17} /> {busy ? 'Menyimpan…' : 'Terbitkan tips'}
@@ -427,6 +442,11 @@ function TipsView({ card, field, tips, form, busy, onChange, onSubmit, onDelete 
                     <span className="mt-2 block font-semibold">{tip.title}</span>
                     <span className="mt-1 block text-sm leading-relaxed text-white/55">{tip.body}</span>
                     {tip.source && <span className="mt-2 block text-xs text-white/35">Sumber: {tip.source}</span>}
+                    {tip.source_url && isHttpUrl(tip.source_url) && (
+                      <a href={tip.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-[#9cebd9] underline underline-offset-2">
+                        Buka referensi <ArrowUpRight size={12} />
+                      </a>
+                    )}
                   </span>
                   <button type="button" onClick={() => onDelete(tip.id)} aria-label={`Hapus ${tip.title}`} className="rounded-lg p-2 text-white/35 transition hover:bg-[#ff9fbd]/10 hover:text-[#ffabc2]"><Trash2 size={16} /></button>
                 </div>

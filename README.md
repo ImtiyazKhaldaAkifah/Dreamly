@@ -99,6 +99,12 @@ where email = 'email-admin@example.com';
 
 Login admin hanya menerima akun yang role-nya sudah `admin`; pendaftaran akun tidak tersedia dari halaman tersebut. Jangan memberi role admin melalui form publik.
 
+## Menambahkan tips dengan sumber
+
+Masuk ke `/admin`, pilih **Kelola tips**, lalu isi kategori, judul, ringkasan tips, nama sumber, dan URL artikel. Tulis ringkasan dengan kata-kata sendiri, cantumkan sumber yang bisa dibuka, dan pastikan isi tips sesuai kategorinya. Prioritaskan panduan kesehatan tepercaya; tips Dreamly bersifat edukatif dan bukan diagnosis.
+
+Untuk memperbarui lima tips awal yang sudah ada dan menambahkan kolom URL sumber ke database lama, jalankan isi [source_tips_migration.sql](./source_tips_migration.sql) sekali di **Supabase SQL Editor**. Instalasi baru mendapatkan tips bersumber ini dari `schema.sql`.
+
 ## 🔑 Login Google dengan Supabase
 
 Aktifkan Google OAuth di Supabase:

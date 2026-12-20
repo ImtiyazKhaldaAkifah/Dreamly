@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   Award, BarChart3, BookOpen, CalendarDays, Check, ChevronDown, Clock3,
-  CloudMoon, Flame, LayoutDashboard, Lightbulb, LogOut, Moon, Plus, Sun,
+  CloudMoon, Flame, LayoutDashboard, Lightbulb, LogOut, Moon, Plus,
   Target, Trash2, Sparkles,
 } from 'lucide-react'
 import { supabase } from '../lib/supabaseClient'
 import MovingSky from '../components/MovingSky'
 import { MOODS, TAGS, calcDuration, calcScore, scoreLabel, fmt, streak, badges } from '../lib/sleep'
-import { getPersonalizedTips } from '../lib/tips'
+import { getPersonalizedTips, getTipSourceUrl } from '../lib/tips'
 
+const EmojiPicker = lazy(() => import('emoji-picker-react'))
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const card = 'rounded-[26px] border border-white/10 bg-[#151d36]/80 p-5 shadow-[0_18px_55px_rgba(2,7,24,0.28)] backdrop-blur-xl'
 const field = 'w-full rounded-xl border border-white/10 bg-[#0b1229] px-3 py-2.5 text-sm text-white outline-none transition focus:border-[#9b8cff] focus:ring-2 focus:ring-[#9b8cff]/20'
@@ -53,7 +54,6 @@ export default function Dashboard({ profile }) {
   const suggestedName = profile.preferred_name
     || (profile.full_name && profile.full_name !== emailName ? profile.full_name : '')
   const [page, setPage] = useState('dashboard')
-  const [theme, setTheme] = useState(() => window.localStorage.getItem('dreamly-theme') || 'dark')
   const [logs, setLogs] = useState([])
   const [tips, setTips] = useState([])
   const [loading, setLoading] = useState(true)
@@ -61,7 +61,7 @@ export default function Dashboard({ profile }) {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [savedTipContext, setSavedTipContext] = useState(null)
-  const [form, setForm] = useState({ date: today(), sleep: '23:00', wake: '06:00', mood: MOODS[1], tags: [], note: '' })
+  const [form, setForm] = useState({ date: today(), sleep: '23:00', wake: '06:00', mood: MOODS[1].emoji, tags: [], note: '' })
   const [preferredName, setPreferredName] = useState(profile.preferred_name || '')
   const [nameDraft, setNameDraft] = useState(suggestedName)
   const [nameDialogOpen, setNameDialogOpen] = useState(!profile.preferred_name)
@@ -107,6 +107,8 @@ export default function Dashboard({ profile }) {
       setError('Jam tidur dan jam bangun tidak boleh sama.')
       return
     }
+    const durationIsOnTarget = duration >= 420 && duration <= 540
+    const tags = durationIsOnTarget ? [] : form.tags
     setBusy(true)
     const sleepLog = {
       log_date: form.date,
@@ -115,7 +117,7 @@ export default function Dashboard({ profile }) {
       duration_min: duration,
       score: calcScore(duration),
       mood: form.mood,
-      tags: form.tags,
+      tags,
       note: form.note || null,
     }
     const { data: existing, error: lookupError } = await supabase
@@ -138,7 +140,7 @@ export default function Dashboard({ profile }) {
       setBusy(false)
       return
     }
-    setSavedTipContext({ note: form.note, tags: [...form.tags] })
+    setSavedTipContext({ note: form.note, tags: [...tags] })
     setForm((current) => ({ ...current, date: today(), tags: [], note: '' }))
     const refreshed = await reloadLogs()
     if (refreshed) setSuccess(existing ? 'Catatan untuk tanggal ini berhasil diperbarui.' : 'Catatan tidur berhasil disimpan.')
@@ -192,12 +194,6 @@ export default function Dashboard({ profile }) {
     }))
   }
 
-  function toggleTheme() {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark'
-    setTheme(nextTheme)
-    window.localStorage.setItem('dreamly-theme', nextTheme)
-  }
-
   const dailyDurations = useMemo(() => {
     const byDate = new Map()
     logs.forEach((log) => {
@@ -216,7 +212,7 @@ export default function Dashboard({ profile }) {
     logs.forEach((log) => log.tags?.forEach((tag) => { counts[tag] = (counts[tag] || 0) + 1 }))
     return Object.entries(counts).sort((a, b) => b[1] - a[1])
   }, [logs])
-  const latestTags = latest?.tags?.length ? latest.tags : [tagCounts[0]?.[0]].filter(Boolean)
+  const latestTags = latest?.tags || []
   const topTag = latestTags[0]
   const topTips = savedTipContext
     ? getPersonalizedTips(savedTipContext.note, savedTipContext.tags, tips)
@@ -252,7 +248,7 @@ export default function Dashboard({ profile }) {
   const displayName = preferredName || suggestedName || 'Teman'
 
   return (
-    <div className="dreamly-dashboard relative min-h-screen overflow-hidden bg-[#080e21] text-white" data-theme={theme}>
+    <div className="dreamly-dashboard relative min-h-screen overflow-hidden bg-[#080e21] text-white">
       <MovingSky />
       <div className="pointer-events-none absolute -right-36 -top-32 z-0 h-[480px] w-[480px] rounded-full bg-[#63e9d2]/10 blur-[130px]" />
       <div className="pointer-events-none absolute -bottom-48 left-[-120px] z-0 h-[440px] w-[440px] rounded-full bg-[#9c82ff]/15 blur-[130px]" />
@@ -302,15 +298,6 @@ export default function Dashboard({ profile }) {
               <img src="/dreamly-logo.jpg" alt="" className="h-8 w-8 rounded-xl object-cover" />
               <span className="font-extrabold tracking-tight">Dreamly</span>
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
-              title={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
-              className={`grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.05] transition hover:bg-white/10 sm:hidden ${theme === 'light' ? 'text-[#6252a5]' : 'text-[#d9d3ff]'}`}
-            >
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
           </div>
           <header className="mb-6 flex items-start justify-between gap-4">
             <div>
@@ -332,15 +319,6 @@ export default function Dashboard({ profile }) {
               </p>
             </div>
             <div className="hidden items-center gap-3 sm:flex">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
-                title={`Aktifkan mode ${theme === 'dark' ? 'terang' : 'gelap'}`}
-                className={`grid h-10 w-10 place-items-center rounded-full border border-white/10 bg-white/[0.05] transition hover:bg-white/10 ${theme === 'light' ? 'text-[#6252a5]' : 'text-[#d9d3ff]'}`}
-              >
-                {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
               <button type="button" onClick={() => { setError(''); setSuccess(''); setPage('catat') }} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] px-4 py-2.5 text-sm font-bold text-[#11162c] shadow-[0_8px_24px_rgba(120,226,207,0.16)] transition hover:brightness-110">
                 <Plus size={17} /> Input tanggal
               </button>
@@ -406,7 +384,13 @@ export default function Dashboard({ profile }) {
           )}
 
           {page === 'tantangan' && (
-            <ChallengesView card={card} loading={loading} progressBadges={progressBadges} currentStreak={streak(logs)} />
+            <ChallengesView
+              card={card}
+              loading={loading}
+              progressBadges={progressBadges}
+              currentStreak={streak(logs)}
+              onStartLogging={() => { setError(''); setSuccess(''); setPage('catat') }}
+            />
           )}
 
           {page === 'tips' && <TipsView card={card} tips={topTips} topTag={tipsTag} />}
@@ -461,6 +445,7 @@ export default function Dashboard({ profile }) {
 }
 
 function SleepEntryView({ card, field, form, setForm, toggleTag, tips, onSubmit, busy }) {
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
   const duration = calcDuration(form.sleep, form.wake)
   const durationIsOnTarget = duration >= 420 && duration <= 540
 
@@ -499,35 +484,78 @@ function SleepEntryView({ card, field, form, setForm, toggleTag, tips, onSubmit,
         </div>
         <div>
           <p className="mb-2 text-xs font-semibold text-white/60">Mood saat bangun</p>
-          <div className="flex gap-2">
-            {MOODS.map((mood) => (
-              <button type="button" key={mood} onClick={() => setForm({ ...form, mood })} className={`grid h-11 w-11 place-items-center rounded-xl text-xl transition ${form.mood === mood ? 'bg-[#a896ff]/25 ring-1 ring-[#b8a8ff]' : 'bg-[#0b1229] hover:bg-white/10'}`}>{mood}</button>
-            ))}
-          </div>
-        </div>
-        <div>
-          <p className="mb-2 text-xs font-semibold text-white/60">Apa yang bikin begadang?</p>
           <div className="flex flex-wrap gap-2">
-            {TAGS.map((tag) => (
-              <button type="button" key={tag} onClick={() => toggleTag(tag)} className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${form.tags.includes(tag) ? 'bg-[#7de8d1] text-[#111a2d]' : 'bg-[#0b1229] text-white/65 hover:bg-white/10'}`}>{tag}</button>
+            {MOODS.map(({ emoji, label }) => (
+              <button type="button" key={emoji} title={label} aria-label={label} onClick={() => setForm({ ...form, mood: emoji })} className={`grid h-11 w-11 place-items-center rounded-xl text-xl transition ${form.mood === emoji ? 'bg-[#a896ff]/25 ring-1 ring-[#b8a8ff]' : 'bg-[#0b1229] hover:bg-white/10'}`}>{emoji}</button>
             ))}
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-white/40">Tips menyesuaikan kategori yang dipilih atau kata kunci di catatan singkatmu.</p>
+          <button
+            type="button"
+            aria-expanded={emojiPickerOpen}
+            aria-controls="all-mood-emojis"
+            onClick={() => setEmojiPickerOpen((open) => !open)}
+            className="mt-2 text-xs font-semibold text-[#a2f2e0] hover:text-white"
+          >
+            {emojiPickerOpen ? 'Tutup pilihan emoji' : 'Pilih dari semua emoji'}
+          </button>
+          {emojiPickerOpen && (
+            <div id="all-mood-emojis" className="mt-3 overflow-hidden rounded-xl border border-white/10">
+              <Suspense fallback={<p role="status" className="p-4 text-sm text-white/60">Memuat pilihan emoji...</p>}>
+                <EmojiPicker
+                  colorScheme="dark"
+                  width="100%"
+                  height={350}
+                  previewConfig={{ showPreview: false }}
+                  labels={{ searchPlaceholder: 'Cari emoji...', searchLabel: 'Cari emoji' }}
+                  onEmojiClick={({ emoji }) => {
+                    setForm((current) => ({ ...current, mood: emoji }))
+                    setEmojiPickerOpen(false)
+                  }}
+                />
+              </Suspense>
+            </div>
+          )}
         </div>
+        {durationIsOnTarget ? (
+          <div role="status" className="rounded-2xl border border-[#80ead4]/20 bg-[#80ead4]/[0.06] px-4 py-3 text-sm text-[#9cebd9]">
+            Mantap! Durasi tidurmu sudah sesuai target 7–9 jam.
+          </div>
+        ) : (
+          <div>
+            <p className="mb-2 text-xs font-semibold text-white/60">Apa yang bikin begadang?</p>
+            <div className="flex flex-wrap gap-2">
+              {TAGS.map((tag) => (
+                <button type="button" key={tag} onClick={() => toggleTag(tag)} className={`rounded-full px-3.5 py-2 text-xs font-semibold transition ${form.tags.includes(tag) ? 'bg-[#7de8d1] text-[#111a2d]' : 'bg-[#0b1229] text-white/65 hover:bg-white/10'}`}>{tag}</button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-white/40">Tips menyesuaikan kategori yang dipilih atau kata kunci di catatan singkatmu.</p>
+          </div>
+        )}
         <textarea className={`${field} resize-none`} rows={3} placeholder="Catatan singkat (opsional)" value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
         {!!tips.length && (
           <div className="rounded-2xl border border-[#80ead4]/15 bg-[#80ead4]/[0.04] p-4">
             <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-[#9cebd9]">Tips yang mungkin cocok</p>
             <div className="space-y-3">
-              {tips.slice(0, 2).map((tip) => (
-                <article key={tip.id}>
-                  <h3 className="text-sm font-semibold">{tip.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-white/55">{tip.body}</p>
-                </article>
-              ))}
+              {tips.slice(0, 2).map((tip) => {
+                const sourceUrl = getTipSourceUrl(tip)
+                return (
+                  <article key={tip.id}>
+                    <h3 className="text-sm font-semibold">{tip.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-white/55">{tip.body}</p>
+                    {sourceUrl
+                      ? <a href={sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] text-[#9cebd9] underline underline-offset-2">Sumber: {tip.source || 'Buka referensi'} ↗</a>
+                      : tip.source && <p className="mt-1 text-[11px] text-white/35">Sumber: {tip.source}</p>}
+                  </article>
+                )
+              })}
             </div>
             <p className="mt-3 text-[11px] leading-relaxed text-white/35">Saran edukasi umum, bukan diagnosis atau pengganti bantuan profesional.</p>
           </div>
+        )}
+        {!tips.length && (form.note.trim() || form.tags.length > 0) && (
+          <p className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-relaxed text-white/50">
+            Belum ada tips yang cocok dengan catatan ini. Pilih kategori yang sesuai, atau tulis kata kunci seperti tugas, game, media sosial, atau overthinking.
+          </p>
         )}
         <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] py-3 font-bold text-[#11162c] transition hover:brightness-110 disabled:opacity-60">
           <Check size={17} /> {busy ? 'Menyimpan...' : 'Simpan catatan'}
@@ -924,18 +952,41 @@ function SleepInfoSection() {
   )
 }
 
-function ChallengesView({ card, loading, progressBadges, currentStreak }) {
+function ChallengesView({ card, loading, progressBadges, currentStreak, onStartLogging }) {
   return (
     <div className="space-y-4">
       <section className={`${card} relative overflow-hidden bg-gradient-to-br from-[#29234d]/90 to-[#142c3d]/90`}>
         <div className="absolute -right-8 -top-12 h-52 w-52 rounded-full bg-[#85ead5]/10 blur-3xl" />
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9cebd9]">Tantangan minggu ini</p>
         <h2 className="mt-2 text-2xl font-extrabold">Bangun ritme tidur sehat</h2>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/60">Catat tidurmu selama tiga malam berturut-turut dan beri tubuh waktu istirahat yang cukup.</p>
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/60">Catat tidurmu pada tiga tanggal berurutan untuk membangun kebiasaan memantau pola istirahat.</p>
         <div className="mt-5 flex items-center gap-3">
           <span className="text-2xl">🔥</span><span className="text-sm font-semibold">{currentStreak} / 3 hari</span>
           <div className="h-2 max-w-xs flex-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-[#b8a1ff] to-[#78ead3]" style={{ width: `${Math.min(currentStreak / 3 * 100, 100)}%` }} /></div>
         </div>
+      </section>
+      <section className={card}>
+        <h2 className="text-lg font-bold">Cara mengerjakan tantangan</h2>
+        <ol className="mt-4 space-y-3">
+          <li className="flex gap-3 text-sm leading-relaxed text-white/65">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#a896ff]/20 text-xs font-bold text-[#c8bbff]">1</span>
+            Buka <span className="font-semibold text-white">Catat tidur</span>, lalu isi tanggal tidur, jam tidur, dan jam bangun.
+          </li>
+          <li className="flex gap-3 text-sm leading-relaxed text-white/65">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#a896ff]/20 text-xs font-bold text-[#c8bbff]">2</span>
+            Tekan <span className="font-semibold text-white">Simpan catatan</span> setiap hari selama tiga tanggal berturut-turut.
+          </li>
+          <li className="flex gap-3 text-sm leading-relaxed text-white/65">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#a896ff]/20 text-xs font-bold text-[#c8bbff]">3</span>
+            Pantau progres di sini. Kalau ada tanggal yang terlewat, rangkaian hari dihitung lagi dari catatan terbaru.
+          </li>
+        </ol>
+        <div className="mt-4 rounded-xl border border-[#80ead4]/15 bg-[#80ead4]/[0.04] p-3 text-xs leading-relaxed text-white/55">
+          <span className="font-bold text-[#9cebd9]">Tujuannya:</span> membangun kebiasaan mencatat dan mengenali pola tidur, bukan perlombaan. Progres tantangan menghitung tanggal yang dicatat berurutan; badge “Tidur Cukup” punya target terpisah, yaitu lima malam dengan durasi 7–9 jam.
+        </div>
+        <button type="button" onClick={onStartLogging} className="mt-4 rounded-xl bg-gradient-to-r from-[#c4b5fd] to-[#83ecd6] px-4 py-2.5 text-sm font-bold text-[#11162c] transition hover:brightness-110">
+          Catat tidur sekarang
+        </button>
       </section>
       <section className={card}>
         <h2 className="mb-4 text-lg font-bold">Badge & target</h2>
@@ -964,23 +1015,24 @@ function TipsView({ card, tips, topTag }) {
       </div>
       {topTag && <p className="mb-4 text-sm text-white/55">Rekomendasi mengikuti kategori terakhir: <span className="font-semibold text-[#a5f1de]">{topTag}</span></p>}
       <div className="grid gap-3 md:grid-cols-2">
-        {tips.length ? tips.slice(0, 4).map((tip, index) => (
-          <article key={tip.id} className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-5">
-            <div className="flex items-start gap-3">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#b39d-db]/15 text-xs font-bold text-[#cabdff]">{String(index + 1).padStart(2, '0')}</span>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#cabdff]">Langkah {index + 1}</p>
-                <h3 className="mt-1 font-bold">{tip.title}</h3>
+        {tips.length ? tips.slice(0, 4).map((tip, index) => {
+          const sourceUrl = getTipSourceUrl(tip)
+          return (
+            <article key={tip.id} className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-5">
+              <div className="flex items-start gap-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#b39d-db]/15 text-xs font-bold text-[#cabdff]">{String(index + 1).padStart(2, '0')}</span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#cabdff]">Langkah {index + 1}</p>
+                  <h3 className="mt-1 font-bold">{tip.title}</h3>
+                </div>
               </div>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-white/55">{tip.body}</p>
-            {tip.sourceUrl ? (
-              <a href={tip.sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-white/45 underline decoration-white/20 underline-offset-2 transition hover:text-[#a5f1de]">
-                Sumber: {tip.source} ↗
-              </a>
-            ) : tip.source && <p className="mt-3 text-xs text-white/35">Sumber: {tip.source}</p>}
-          </article>
-        )) : <p className="text-sm text-white/45">Tips belum tersedia. Coba lagi nanti.</p>}
+              <p className="mt-3 text-sm leading-relaxed text-white/55">{tip.body}</p>
+              {sourceUrl
+                ? <a href={sourceUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-white/45 underline decoration-white/20 underline-offset-2 transition hover:text-[#a5f1de]">Sumber: {tip.source || 'Buka referensi'} ↗</a>
+                : tip.source && <p className="mt-3 text-xs text-white/35">Sumber: {tip.source}</p>}
+            </article>
+          )
+        }) : <p className="text-sm text-white/45">Belum ada tips yang cocok dengan catatan atau kategori tidur terbaru. Pilih kategori saat mencatat tidur agar sarannya lebih relevan.</p>}
       </div>
     </section>
   )

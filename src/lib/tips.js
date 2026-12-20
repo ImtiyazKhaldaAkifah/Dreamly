@@ -114,8 +114,22 @@ function findTags(note, selectedTags) {
   const detectedTags = curatedTips
     .filter((tip) => tip.keywords.some((keyword) => normalizedNote.includes(keyword)))
     .map((tip) => tip.tag)
-  if (note.trim() && !detectedTags.length) detectedTags.push('Lainnya')
   return [...new Set([...selectedTags, ...detectedTags])]
+}
+
+export function isHttpUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export function getTipSourceUrl(tip) {
+  const url = tip.sourceUrl || tip.source_url
+  return isHttpUrl(url) ? url : ''
 }
 
 export function getPersonalizedTips(note = '', selectedTags = [], storedTips = []) {
@@ -127,11 +141,13 @@ export function getPersonalizedTips(note = '', selectedTags = [], storedTips = [
     matchingCurated.filter((tip) => tip.replacesStored).map((tip) => tip.tag),
   )
   const uniqueStored = matchingStored.filter((storedTip) =>
-    !replacedTags.has(storedTip.tag)
+    (!replacedTags.has(storedTip.tag) || getTipSourceUrl(storedTip))
     && !matchingCurated.some((curatedTip) => curatedTip.title === storedTip.title),
   )
+  const sourceBackedStored = uniqueStored.filter((tip) => getTipSourceUrl(tip))
+  const otherStored = uniqueStored.filter((tip) => !getTipSourceUrl(tip))
 
-  return [...matchingCurated, ...uniqueStored].map((tip, index) => ({
+  return [...sourceBackedStored, ...matchingCurated, ...otherStored].map((tip, index) => ({
     ...tip,
     id: tip.id || `${tip.tag}-${tip.title}-${index}`,
     source: tip.source || 'Tips Dreamly · langkah praktis',
